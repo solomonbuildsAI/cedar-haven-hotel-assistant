@@ -1,0 +1,68 @@
+{
+  "name": "Cedar Haven – Error Monitoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "fe3b4fe5-e237-4304-bf42-28a76de67c72",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "5463878352",
+        "text": "=🚨 CEDAR HAVEN – WORKFLOW ERROR\n\nWorkflow: {{ $json.workflow.name }}\n\nError: {{ $json.execution.error.message }}\n\nExecution ID: {{ $json.execution.id }}\n\nPlease investigate this failure immediately.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "f73d53e2-3dd7-4b07-80fb-3b5abf46c93c",
+      "name": "Send a text message",
+      "webhookId": "30c2efc2-9696-42fd-9ddd-32dfabd8824a",
+      "credentials": {
+        "telegramApi": {
+          "id": "h13fgiPBdmGco3b7",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "89ea1453-76f9-4917-b29b-760562cbad2c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "30cd5204a7f3d032332d04d5d4e90985f5a8bf7b0337ad0c61061bd2596aa4fc"
+  },
+  "nodeGroups": [],
+  "id": "0v3BY9HzF394iUz1",
+  "tags": []
+}
