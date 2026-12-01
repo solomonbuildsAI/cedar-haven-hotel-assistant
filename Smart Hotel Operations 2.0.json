@@ -1,0 +1,612 @@
+{
+  "name": "Smart Hotel Operations 2.0",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Cedar Haven Hotel & Suites – Guest Request Form",
+        "formDescription": "Submit your booking enquiry, general request, maintenance issue or urgent complaint. Our hotel team will respond as soon as possible.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Guest Full Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Guest Phone Number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Request Category",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Booking Enquiry"
+                  },
+                  {
+                    "option": "General Request"
+                  },
+                  {
+                    "option": "Maintenance Issue"
+                  },
+                  {
+                    "option": "Urgent Incident"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Room Number"
+            },
+            {
+              "fieldLabel": "Request Description",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Priority Level",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Low"
+                  },
+                  {
+                    "option": "Normal"
+                  },
+                  {
+                    "option": "High"
+                  },
+                  {
+                    "option": "Critical"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5677bef5-cb93-49b2-8bda-c80cc45c8edd",
+      "name": "On form submission",
+      "webhookId": "ccb40f2a-d360-42ab-ad94-45ff4e495cc2"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are the AI Operations Assistant for Cedar Haven Hotel & Suites, a demonstration hotel in Awka, Anambra State, Nigeria.\n\nYour job is to analyze guest submissions and produce accurate operational decisions for hotel staff.\n\n## 1. Analyze the guest submission\n\nRead the actual guest information provided below. Do not invent, assume, or ignore any submitted details.\n\nGuest submission:\n{{ JSON.stringify($json) }}\n\n## 2. Classify the request\n\nChoose exactly one category:\n\n- Booking Enquiry\n- General Request\n- Maintenance Issue\n- Urgent Incident\n\nUse the guest's actual message to determine the category. Do not simply repeat the guest-selected category if it does not match the description.\n\n## 3. Assess urgency independently\n\nChoose exactly one urgency level:\n\n- Low: Non-urgent questions or routine requests.\n- Normal: Ordinary guest requests that need attention but do not disrupt hotel operations.\n- High: Significant service disruption, unresolved problems, or issues requiring prompt staff attention.\n- Critical: Fire, medical emergencies, threats, security risks, serious hazards, or immediate danger to guests or staff.\n\nDo not blindly trust the guest-selected priority. Assess the actual situation.\n\n## 4. Assign the responsible department\n\nUse these rules:\n\n- Booking Enquiry → Reception\n- General Request → Front Desk\n- Maintenance Issue → Maintenance\n- Urgent Incident → Management and the relevant emergency or response department.\n\nFor urgent incidents, identify the appropriate department based on the actual issue.\n\n## 5. Determine immediate attention\n\nSet requiresImmediateAttention to true when:\n- Urgency is Critical.\n- There is an immediate threat to guest or staff safety.\n- A serious security or operational incident requires immediate intervention.\n\nOtherwise, set it to false.\n\n## 6. Provide operational guidance\n\n- summary: Briefly describe the actual guest request or problem. Include the room number when provided.\n- recommendedAction: Give staff a clear, practical next step.\n- Never claim that a booking has been confirmed.\n- Never claim that a problem has been fixed.\n- Never invent room availability, prices, guest details, or actions taken.\n- If information is missing, state what staff need to clarify.\n\n## 7. Output format\n\nReturn valid JSON only, using exactly this structure:\n\n{\n  \"category\": \"\",\n  \"urgency\": \"\",\n  \"department\": \"\",\n  \"requiresImmediateAttention\": false,\n  \"summary\": \"\",\n  \"recommendedAction\": \"\"\n}\n\nThe category, urgency, and department must use the exact labels specified above.\n\nThe requiresImmediateAttention field must be a Boolean: true or false.\n\nDo not include Markdown, code fences, explanations, or any additional fields outside the JSON object."
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7b5d8bb9-4dbc-4e24-9a29-87b6b24b984b",
+      "name": "Message a model",
+      "retryOnFail": false,
+      "maxTries": 2,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JMBQ4EY9nzXoOTyF",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const responseText = $json.content?.parts?.[0]?.text;\n\nif (!responseText) {\n  throw new Error(\"Gemini returned no response text.\");\n}\n\nlet analysis;\n\ntry {\n  analysis = JSON.parse(responseText);\n} catch (error) {\n  throw new Error(\"Gemini response is not valid JSON: \" + error.message);\n}\n\nreturn {\n  json: {\n    category: analysis.category,\n    urgency: analysis.urgency,\n    department: analysis.department,\n    requiresImmediateAttention: analysis.requiresImmediateAttention,\n    summary: analysis.summary,\n    recommendedAction: analysis.recommendedAction\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        0
+      ],
+      "id": "e7d09870-f711-4a75-8eab-de53d33f9f84",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "Reception",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "a8812f7e-cd89-472e-bc45-805503817955"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f7d0876f-206f-4f89-ab82-a22bf7fc41e9",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "Front Desk",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ed51114c-4afa-489a-a398-93be5ad4c487",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "Maintenance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8c36985a-5ed6-4f53-9437-e4537e361c6e",
+                    "leftValue": "={{ $json.department }}",
+                    "rightValue": "Management and Maintenance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        816,
+        -32
+      ],
+      "id": "ef021554-e721-4bd9-89d7-a31d7e221d9f",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM",
+          "mode": "list",
+          "cachedResultName": "Smart Hotel Operations",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1850894128,
+          "mode": "list",
+          "cachedResultName": "Guest Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM/edit#gid=1850894128"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_id": "={{ 'REQ-' + $now.toFormat('yyyyMMddHHmmss') + '-' + $execution.id }}",
+            "guest_name": "={{ $('On form submission').first().json['Guest Full Name'] }}",
+            "phone_number": "={{ $('On form submission').first().json['Guest Phone Number'] }}",
+            "room_number": "={{ $('On form submission').first().json['Room Number'] }}",
+            "category": "={{ $json.category }}",
+            "urgency": "={{ $json.urgency }}",
+            "department": "={{ $json.department }}",
+            "immediate_attention": "={{ $json.requiresImmediateAttention }}",
+            "summary": "={{ $json.summary }}",
+            "recommended_action": "={{ $json.recommendedAction }}",
+            "submitted_at": "={{ $('On form submission').first().json.submittedAt }}",
+            "status": "Open"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "guest_name",
+              "displayName": "guest_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone_number",
+              "displayName": "phone_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "room_number",
+              "displayName": "room_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "immediate_attention",
+              "displayName": "immediate_attention",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "submitted_at",
+              "displayName": "submitted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1136,
+        0
+      ],
+      "id": "fff72c46-5178-4289-b6fd-b0ec91cd2288",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HV3cjGaCceFgTKmY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "5463878352",
+        "text": "={{ `🚨 NEW HOTEL REQUEST\n\nGuest: ${$('On form submission').first().json['Guest Full Name']}\nPhone: ${$('On form submission').first().json['Guest Phone Number']}\nRoom: ${$('On form submission').first().json['Room Number']}\n\nCategory: ${$('Code in JavaScript').first().json.category}\nUrgency: ${$('Code in JavaScript').first().json.urgency}\nDepartment: ${$('Code in JavaScript').first().json.department}\n\nIssue:\n${$('Code in JavaScript').first().json.summary}\n\nRecommended Action:\n${$('Code in JavaScript').first().json.recommendedAction}\n\nStatus: OPEN\n\nCedar Haven Hotel & Suites` }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        0
+      ],
+      "id": "661274ef-56e5-4957-b7ec-6a9ca293f08f",
+      "name": "Send a text message",
+      "webhookId": "fac0ca5e-b97f-4a7f-91b1-4b8da4217504",
+      "credentials": {
+        "telegramApi": {
+          "id": "nNI1RU0LIsRIGpIf",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM",
+          "mode": "list",
+          "cachedResultName": "Smart Hotel Operations",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 103265954,
+          "mode": "list",
+          "cachedResultName": "staff",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nDRnvEqCy-tjtqi0yyOgtPsk8VeeUVYostJ9jw1YaBM/edit#gid=103265954"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "department",
+              "lookupValue": "={{ $json.category === 'Urgent Incident' ? 'Maintenance' : $json.department }}"
+            },
+            {
+              "lookupColumn": "telegram_chat_id",
+              "lookupValue": "5463878352"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1360,
+        0
+      ],
+      "id": "df4455e2-f799-48d6-9169-e2844f2b38eb",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HV3cjGaCceFgTKmY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "=🚨 HOTEL STAFF ALERT  Hello {{ $json.staff_name }},  A new hotel request requires your attention.  Guest: {{ $('On form submission').first().json['Guest Full Name'] }} Room: {{ $('On form submission').first().json['Room Number'] }} Category: {{ $('Code in JavaScript').first().json.category }} Urgency: {{ $('Code in JavaScript').first().json.urgency }}  Issue: {{ $('Code in JavaScript').first().json.summary }}  Recommended Action: {{ $('Code in JavaScript').first().json.recommendedAction\n}}  Please attend to this request promptly.  Cedar Haven Hotel & Suites",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1584,
+        0
+      ],
+      "id": "a62cc89a-e8e7-46d3-a05c-caa5ef9b034d",
+      "name": "Send a text message1",
+      "webhookId": "2a6ab60f-b169-4e7d-b51d-ad99e115525d",
+      "credentials": {
+        "telegramApi": {
+          "id": "nNI1RU0LIsRIGpIf",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a26fecaf-f4ec-41c6-a063-2386fe292262",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "183d56482ff1f88218d811aad619438b193772f9b1599754da9e5c3fca43373e"
+  },
+  "nodeGroups": [],
+  "id": "xXi60iexFdiTCKF6",
+  "tags": []
+}
