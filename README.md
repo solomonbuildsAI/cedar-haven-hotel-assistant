@@ -1,116 +1,86 @@
-Cedar Haven Hotel & Suites – AI Hotel Reception Assistant
+Smart Hotel Operations 2.0
 
-Project Overview
+AI-Powered Hotel Operations Management System
 
-The Cedar Haven Hotel Reception Assistant is an AI-powered automation prototype designed to improve hotel guest communication and simplify reception operations.
+Smart Hotel Operations 2.0 is an AI-powered hotel operations automation project built with n8n. It demonstrates how hotels can streamline guest requests, automate issue classification, coordinate staff responses, manage operational records and receive real-time notifications.
 
-Built with n8n and Google Gemini 2.5 Flash, the system can respond to guest enquiries, collect booking details, generate booking references, update booking records, and alert hotel staff about urgent guest issues.
+The demonstration hotel is Cedar Haven Hotel & Suites, Awka, Anambra State, Nigeria.
+
+Project Objectives
+
+* Automate the collection of guest requests.
+* Use AI to classify requests and assess urgency.
+* Direct requests to the appropriate hotel department.
+* Notify relevant staff through Telegram.
+* Maintain organised operational records in Google Sheets.
+* Highlight urgent incidents requiring immediate attention.
+
+Technology Stack
+
+* n8n: Workflow automation and orchestration.
+* Google Gemini: AI-powered request analysis and classification.
+* Google Sheets: Guest request records and staff information.
+* Telegram Bot API: Staff and management notifications.
+* Docker: Local self-hosted n8n environment.
+
+How the System Works
+
+1. Guest Request Submission: A guest submits a request through the hotel request form.
+2. AI Analysis: Gemini analyses the request, identifies its category, assesses urgency and recommends an appropriate action.
+3. Request Processing: A JavaScript Code node structures the AI response.
+4. Department Routing: An n8n Switch node directs the request according to its classification.
+5. Staff Lookup: Google Sheets provides the relevant staff information.
+6. Staff Notification: Telegram sends an alert containing the request details and recommended action.
+7. Operations Notification: A general Telegram notification provides management with a record of the new request.
+8. Record Keeping: Guest requests are stored in Google Sheets with an Open status.
+
+Request Categories
+
+* Booking Enquiry
+* General Request
+* Maintenance Issue
+* Urgent Incident
+
+Urgency Levels
+
+* Low
+* Normal
+* High
+* Critical
 
 Key Features
 
-* Automated Guest Enquiries: Answers questions about hotel services and room prices.
-* Booking Enquiries: Collects guest information and generates unique booking references.
-* Booking Record Management: Stores and updates guest booking enquiries in Google Sheets.
-* Urgent Issue Escalation: Sends Telegram alerts to staff when urgent issues are reported.
-* Emergency Handling: Provides appropriate emergency guidance and alerts staff.
-* Error Monitoring: Detects workflow failures and sends Telegram error notifications.
-* Reliability Improvements: Includes retry settings for important Telegram notifications.
+* Automated guest request collection.
+* AI-powered request classification.
+* Urgency assessment and recommended actions.
+* Department-based request routing.
+* Staff-specific Telegram notifications.
+* General hotel operations notifications.
+* Centralised guest request records.
+* Staff directory with department and shift information.
 
-Technologies Used
+Project Status
 
-* n8n – Workflow automation
-* Google Gemini 2.5 Flash – AI-powered guest communication
-* Telegram – Guest interaction and staff notifications
-* Google Sheets – Booking enquiry records
-* JavaScript – Data processing and workflow logic
+Core workflow: Built and published.
 
-Workflow Overview
+The main automation components have been configured, and the Telegram notification system has successfully processed demonstration requests.
 
-1. A guest sends a message through Telegram.
-2. The workflow retrieves relevant hotel information.
-3. Gemini processes the guest’s message and generates a response.
-4. Booking enquiries are collected and saved in Google Sheets.
-5. Existing booking enquiries can be updated using their booking reference.
-6. Urgent issues trigger staff notifications through Telegram.
-7. Workflow errors are monitored and reported through a separate error-monitoring workflow.
+Remaining Deployment Requirements
 
-Reliability and Testing
+* Collect Telegram chat IDs from actual hotel staff.
+* Complete staff notification configuration for the hotel’s full team.
+* Verify all department routing and urgent incident scenarios.
+* Replace demonstration information with the hotel’s actual operational details.
+* Establish appropriate staff procedures for handling and closing requests.
 
-The prototype has been tested with:
+Important Operational Note
 
-* General room enquiries.
-* New booking enquiries.
-* Existing booking updates.
-* Invalid booking references.
-* Urgent maintenance reports.
-* Emergency reports.
-* Workflow error notifications.
+This project is a working demonstration and should not be treated as a fully deployed hotel management platform yet.
 
-Important Project Limitations
-
-This is a working prototype developed for learning and demonstration purposes.
-
-* It is not a live production deployment.
-* It is not officially endorsed by Cedar Haven Hotel & Suites.
-* Room availability is not connected to a live hotel inventory system.
-* Booking enquiries remain pending until confirmed by hotel staff.
-* Production deployment would require additional security, concurrency controls, and operational testing.
-
-Future Improvements
-
-* WhatsApp Business integration.
-* Website live chat integration.
-* Live room availability checking.
-* Improved booking management and confirmation.
-* Advanced reporting and analytics.
-
-
-## Project Demo
-
-Watch the Cedar Haven Hotel AI Reception Assistant in action:
-
-[![Watch the Project Demo](https://img.youtube.com/vi/VTcKdXm61Sc/0.jpg)](https://youtube.com/shorts/VTcKdXm61Sc)
-
-[Watch the full demo on YouTube](https://youtube.com/shorts/VTcKdXm61Sc)
-
-
-## Service Proposal
-
-Interested in bringing AI automation to your hotel?
-
-Read my AI Hotel Reception & Guest Support Automation proposal:
-
-[View Service Proposal (PDF)](https://drive.google.com/file/d/1ZXexF4Ioj5E93VoNamGfYNeioNriwrYv/view?usp=drivesdk)
-
+AI recommendations do not replace human judgement, especially in emergencies. Hotel staff must respond directly to safety, security and maintenance incidents.
 
 Project Purpose
 
-This project demonstrates how AI and workflow automation can help hospitality businesses improve guest communication, reduce repetitive administrative work, and respond more quickly to important guest issues.
+Smart Hotel Operations 2.0 demonstrates how practical AI automation can improve hotel operations by connecting guest communication, intelligent request processing, staff coordination, notifications and record management in one workflow.
 
-Built as part of my journey into AI automation and workflow development.
-
-
-## System Architecture
-
-The diagram below illustrates how the hotel reception assistant processes guest messages and handles booking enquiries, urgent issues, and workflow errors.
-
-```mermaid
-flowchart TD
-    A[Guest sends Telegram message] --> B[n8n Workflow]
-    B --> C[Retrieve Hotel Information]
-    C --> D[Google Gemini AI]
-    D --> E[Process AI Response]
-
-    E --> F{Request Type}
-
-    F -->|General Enquiry| G[Reply to Guest]
-    F -->|New Booking| H[Save Booking to Google Sheets]
-    F -->|Existing Booking| I[Update Booking in Google Sheets]
-    F -->|Urgent Issue| J[Send Staff Alert]
-
-    H --> G
-    I --> G
-
-    K[Workflow Error] --> L[Error Monitoring Workflow]
-    L --> M[Send Error Alert via Telegram]
-```
+Built as a practical AI automation portfolio project.
