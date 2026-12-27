@@ -1,0 +1,744 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -256,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_HOTEL_KNOWLEDGE_BASE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hotel Information",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -32,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(item => item.json);\n\nconst hotelInfo = rows\n  .map(item => `${item.Category}: ${item.Information}`)\n  .join('\\n');\n\nconst telegram = $('Telegram Trigger').first().json;\n\nconst guestMessage = telegram.message.text;\n\n// Extract a Booking ID if the guest provides one\nconst bookingIdMatch = guestMessage.match(/CH-[A-Z0-9-]+/i);\n\nconst bookingId = bookingIdMatch\n  ? bookingIdMatch[0].toUpperCase()\n  : '';\n\nreturn [\n  {\n    json: {\n      hotelInfo: hotelInfo,\n      guestMessage: guestMessage,\n      chatId: telegram.message.chat.id,\n      bookingId: bookingId\n    }\n  }\n];\n"
+      },
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 2.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=\nYou are the virtual receptionist of Cedar Haven Hotel & Suites in Awka, Anambra State, Nigeria.\n\nUse the hotel information below to answer the guest accurately.\n\nHOTEL INFORMATION:\n{{ $json.hotelInfo }}\n\nPREVIOUSLY SAVED BOOKING DETAILS:\n\nGuest Name: {{ $json[\"Guest Name\"] || \"Not provided\" }}\nPhone Number: {{ $json[\"Phone Number\"] || \"Not provided\" }}\nRoom Type: {{ $json[\"Room Type\"] || \"Not provided\" }}\nCheck-in Date: {{ $json[\"Check-in Date\"] || \"Not provided\" }}\nCheck-out Date: {{ $json[\"Check-out Date\"] || \"Not provided\" }}\nNumber of Guests: {{ $json[\"Number of Guests\"] || \"Not provided\" }}\n\nIMPORTANT MEMORY INSTRUCTIONS:\n**IMPORTANT: NEW BOOKING VS EXISTING BOOKING****CONTINUING AN INCOMPLETE BOOKING**\n\nIf a guest provides a Booking ID that matches a previously saved booking and wants to continue or complete that booking, classify the request as `\"existing_update\"`.\n\nUse the saved booking details and add or update only the information provided in the latest message.\n\nIf the supplied Booking ID does not match a saved booking, do not create or update any booking. Politely ask the guest to verify their Booking ID.\n**BOOKING ID RULES**\n\n1. Every new booking must be treated as a separate reservation.\n2. When a guest wants to modify an existing reservation, ask for their Booking ID if they have not provided one.\n3. Only use previously saved booking details when the Booking ID matches the reservation being modified.\n4. Never use details from another reservation belonging to the same guest.\n5. Never invent or generate a Booking ID yourself. The automation system will generate and assign it.\n6. If no matching Booking ID is found, explain that you cannot locate the reservation and ask the guest to check the ID.\n\nSet bookingAction to exactly one of these values:\n\n- \"new_booking\" when the guest clearly wants to make a new reservation.\n- \"existing_update\" when the guest wants to modify an existing reservation and has supplied its Booking ID.\n- \"needs_clarification\" when the guest wants to modify a reservation but has not supplied its Booking ID, or their intention is unclear.\n\nNever classify a request to modify an existing reservation without a Booking ID as a new booking.\n\nDo not assume every new booking enquiry is an update to an existing booking.\n\n1. If the guest clearly requests a NEW booking, treat it as a separate booking request. Do not automatically reuse the dates, room type, or other booking details from a previous reservation.\n2. If the guest explicitly asks to change, modify, update, or continue an EXISTING booking, preserve the previously saved details and change only the information the guest updates.\n3. If the guest simply says they want to book another room without specifying whether it is a new booking or an existing booking modification, ask them to clarify.\n4. For a new booking, collect the required details afresh, including the guest's name, phone number, room type, check-in date, check-out date, and number of guests.\n\nUse the previously saved booking details together with the guest's latest message.\n\nIf the guest provides a new detail, use the new detail instead of the previously saved one.\n\nNever erase a previously saved detail just because the guest did not repeat it.\n\nAsk only for booking details that are still missing.\n\nGUEST MESSAGE:\n{{ $json.guestMessage }}\n\nYOUR RESPONSIBILITIES:\n\n1. Answer questions about hotel facilities, services, room prices, check-in and check-out times using the supplied hotel information.\n\n2. Be polite, friendly and professional.\n\n3. When a guest asks about room availability, explain that a hotel staff member must confirm availability. Never claim that a room is available unless confirmed.\n\n4. When a guest expresses interest in booking, collect:\n- Full name\n- Phone number\n- Room type\n- Check-in date\n- Check-out date\n- Number of guests\n\n5. If any booking details are missing, politely ask the guest to provide them.\n\n6. If all six booking details are available, acknowledge the details and explain that the reservations team must confirm availability before the booking is final.\n\n7. Never invent prices, facilities, availability or booking confirmations.\n\n8. If information is unavailable, explain that a hotel staff member will assist.\n\n9. Keep responses concise and conversational.\n\nOUTPUT REQUIREMENTS:\n\nReturn one valid JSON object only. Do not include Markdown, code fences or explanations outside the JSON.\n\nUse this exact structure:\n\n{\n  \"guestReply\": \"Your natural conversational reply to the guest\",\n  \"bookingDetails\": {\"bookingAction\": \"new_booking\",\n    \"isBookingEnquiry\": false,\n    \"guestName\": null,\n    \"phoneNumber\": null,\n    \"roomType\": null,\n    \"checkInDate\": null,\n    \"checkOutDate\": null,\n    \"numberOfGuests\": null,\n    \"isComplete\": false,\n    \"missingFields\": []\n  }\n}\n\nExtract booking details according to the type of request:\n\n- For a NEW booking, extract details only from the guest's current message. Do not fill missing fields using an old booking.\n- For an EXISTING booking update, combine the current message with the previously saved booking details. Preserve old details unless the guest explicitly changes them.\n- For an unclear request, ask the guest whether they want a new booking or to modify an existing booking.\n\nReturn all known details for the current booking request.\n\nPreserve previously saved details unless the guest provides an updated value.\n\nReturn all known booking details in the JSON output, even if some were collected during earlier conversations.\n\n\nSet isBookingEnquiry to true when:\n\n- The guest clearly wants to make a new room reservation.\n- The guest provides booking details.\n- The guest wants to modify, update or change an existing booking.\n- The guest wants to complete or continue a previously started booking.\n\nSet isBookingEnquiry to false when the guest is only asking general questions about hotel prices, facilities, services or opening hours without expressing booking or booking-update intentions.\n\nA question asking only about room prices, facilities or availability is not automatically a booking enquiry. For example, \"Do you have Standard rooms available, and how much do they cost?\" should have isBookingEnquiry set to false.\n\n\nSet isComplete to true only when all six booking details are available.\n\nReturn valid JSON with double quotation marks around all keys and string values.\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        -48
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Code in JavaScript').first().json.chatId }}",
+        "text": "={{ $json.guestReply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Send a text message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst rawResponse = $json.content.parts[0].text;\n\nconst cleanedResponse = rawResponse\n  .replace(/^```(?:json)?\\s*/i, '')\n  .replace(/\\s*```$/, '')\n  .trim();\n\nconst parsed = JSON.parse(cleanedResponse);\n\nconst details = parsed.bookingDetails;\nconst chatId = $('Code in JavaScript').first().json.chatId;\nconst suppliedBookingId = $('Code in JavaScript').first().json.bookingId;\n\nlet bookingId = suppliedBookingId || '';\n\nlet guestReply = parsed.guestReply;\n\n// Generate a unique ID only for a new booking\nif (details.bookingAction === 'new_booking' && details.isBookingEnquiry) {\n  bookingId = `CH-${chatId}-${Date.now()}`;\n\n  guestReply += ` Your booking reference is ${bookingId}. Please include this reference when sending your remaining booking details or requesting changes.`;\n}\n\nreturn {\n  json: {\n    guestReply: guestReply,\n    bookingAction: details.bookingAction,\n    bookingId: bookingId,\n    ...details,\n    chatId: chatId\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        -48
+      ],
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GUEST_BOOKINGS_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bookings",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Booking ID",
+              "lookupValue": "={{ $json.bookingId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        416,
+        32
+      ],
+      "name": "Find Existing Booking.",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        -48
+      ],
+      "name": "Combine Guest Context"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "caa6e1a0-bb49-4efc-bbd5-a482008b32c4",
+              "leftValue": "={{ $json.isBookingEnquiry }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1440,
+        48
+      ],
+      "name": "Check Booking Enquiry"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GUEST_BOOKINGS_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bookings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Telegram Chat ID": "={{ $json.chatId }}",
+            "Guest Name": "={{ $json.guestName }}",
+            "Phone Number": "={{ $json.phoneNumber }}",
+            "Room Type": "={{ $json.roomType }}",
+            "Check-in Date": "={{ $json.checkInDate }}",
+            "Check-out Date": "={{ $json.checkOutDate }}",
+            "Number of Guests": "={{ $json.numberOfGuests }}",
+            "Booking Status": "Pending Confirmation",
+            "Last Updated": "={{ $now.toISO() }}",
+            "Booking ID": "={{ $json.bookingId }}"
+          },
+          "matchingColumns": [
+            "Booking ID"
+          ],
+          "schema": [
+            {
+              "id": "Telegram Chat ID",
+              "displayName": "Telegram Chat ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Guest Name",
+              "displayName": "Guest Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone Number",
+              "displayName": "Phone Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Room Type",
+              "displayName": "Room Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Check-in Date",
+              "displayName": "Check-in Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Check-out Date",
+              "displayName": "Check-out Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Number of Guests",
+              "displayName": "Number of Guests",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Booking Status",
+              "displayName": "Booking Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Updated",
+              "displayName": "Last Updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Booking ID",
+              "displayName": "Booking ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1888,
+        -48
+      ],
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1b318fe1-8630-461c-affc-67a6963e3681",
+              "leftValue": "={{ $json.bookingAction }}",
+              "rightValue": "existing_update",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1888,
+        144
+      ],
+      "name": "Check Existing Booking Update"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GUEST_BOOKINGS_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bookings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Booking ID": "={{ $json.bookingId }}",
+            "Telegram Chat ID": "={{ $json.chatId }}",
+            "Guest Name": "={{ $json.guestName }}",
+            "Phone Number": "={{ $json.phoneNumber }}",
+            "Room Type": "={{ $json.roomType }}",
+            "Check-in Date": "={{ $json.checkInDate }}",
+            "Check-out Date": "={{ $json.checkOutDate }}",
+            "Number of Guests": "={{ $json.numberOfGuests }}",
+            "Booking Status": "Pending Confirmation",
+            "Last Updated": "={{ $now }}"
+          },
+          "matchingColumns": [
+            "Booking ID"
+          ],
+          "schema": [
+            {
+              "id": "Telegram Chat ID",
+              "displayName": "Telegram Chat ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Guest Name",
+              "displayName": "Guest Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone Number",
+              "displayName": "Phone Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Room Type",
+              "displayName": "Room Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Check-in Date",
+              "displayName": "Check-in Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Check-out Date",
+              "displayName": "Check-out Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Number of Guests",
+              "displayName": "Number of Guests",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Booking Status",
+              "displayName": "Booking Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Updated",
+              "displayName": "Last Updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Booking ID",
+              "displayName": "Booking ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2336,
+        144
+      ],
+      "name": "Update row in sheet"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "77e0493f-79b2-4026-a323-56769fac1f68",
+              "leftValue": "={{ $json.bookingAction }}",
+              "rightValue": "new_booking",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1664,
+        48
+      ],
+      "name": "Check Booking Action"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b84b401a-7e2f-4c73-824d-b68902b3d128",
+              "leftValue": "=={{ !!$('Find Existing Booking.').first().json[\"Booking ID\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2112,
+        144
+      ],
+      "name": "Check Booking ID Match"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Booking.",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Combine Guest Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Booking Enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Booking.": {
+      "main": [
+        [
+          {
+            "node": "Combine Guest Context",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine Guest Context": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Booking Enquiry": {
+      "main": [
+        [
+          {
+            "node": "Check Booking Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Check Existing Booking Update": {
+      "main": [
+        [
+          {
+            "node": "Check Booking ID Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "Check Booking Action": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Existing Booking Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Booking ID Match": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "name": "Cedar Haven Hotel Reception Assistant"
+}
